@@ -4,7 +4,7 @@
 [![rank](https://make.fun/badge/best-space-exploration-game-20261204-1200/Voidscap/best-space-exploration-game-20261204-1200/rank.svg)](https://make.fun/bounty/best-space-exploration-game-20261204-1200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-space-exploration-game-20261204-1200)
 [![reward](https://make.fun/badge/best-space-exploration-game-20261204-1200/Voidscap/best-space-exploration-game-20261204-1200/reward.svg)](https://make.fun/bounty/best-space-exploration-game-20261204-1200?utm_source=github&utm_medium=readme&utm_campaign=best-space-exploration-game-20261204-1200)
 
-STARWARD — The Kestrel Survey: pilot a lone survey ship across the unmapped Vela Reach, scan planets, wrecks and anomalies before the clock runs out, and spend fuel like the scarce thing it is — every route is a decision, and every discovery can redraw the map.
+STARWARD — The Kestrel Survey: fly a lone survey ship across the unmapped Vela Reach. Scan planets, wrecks and anomalies before the mission clock runs out, and treat fuel as the scarce thing it is — every route is a decision, and any discovery can redraw the map.
 
 ## Run it
 
@@ -12,7 +12,7 @@ STARWARD — The Kestrel Survey: pilot a lone survey ship across the unmapped Ve
 python3 -m http.server 8080 --directory game
 ```
 
-Then open http://localhost:8080 in desktop Chrome. No build step, no network requests: the game is plain static files under `game/`.
+Then open http://localhost:8080 in desktop Chrome. There is no build step and the game makes no network requests: everything is plain static files under `game/`.
 
 ---
 

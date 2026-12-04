@@ -1,7 +1,7 @@
-// Boot and the one loop: input is read every frame, the world advances in
-// fixed 1/60 s steps (several in a slow frame, none in a fast one), and the
-// renderer paints what is there. The game moves between four screens: title,
-// play, paused and game over.
+// Boot, plus the one game loop: input is read every frame, the world
+// advances in fixed 1/60 s steps (several in a slow frame, none in a fast
+// one), and the renderer paints whatever is there. The game moves between
+// four screens: title, play, paused and game over.
 //
 // ?seed=N fixes the starfield and the ore belt. ?shot=start|play|discovery|end
 // (with &seed=N) stages that scene instead of running the loop, paints it
@@ -21,7 +21,7 @@ import {
   SCREEN_OVER, SCREEN_PAUSED, SCREEN_PLAY, SCREEN_TITLE,
 } from './world.js';
 
-/** The longest frame the loop catches up on; a longer stall is dropped. */
+/** The longest frame the loop will catch up on; a longer stall is dropped. */
 const MAX_FRAME = 0.25;
 const STEP = 1 / 60;
 
@@ -31,7 +31,7 @@ const seedParam = Number.parseInt(params.get('seed') ?? '', 10);
 const seed = Number.isInteger(seedParam) ? seedParam : Math.floor(Math.random() * 4294967296);
 
 const canvas = document.getElementById('game');
-const status = document.getElementById('status');
+const statusEl = document.getElementById('status');
 const world = createWorld(createRandom(seed));
 // A test hook, only with ?debug: lets an automated playtest read the state.
 if (params.get('debug')) window.__world = world;
@@ -51,25 +51,25 @@ function saveBest(value) {
   try {
     window.localStorage.setItem(BEST_KEY, String(value));
   } catch {
-    // Storage can be off (private windows): the best score then lasts this visit only.
+    // Storage may be off (private windows): the best score then lasts this visit only.
   }
 }
 
 world.best = readBest();
 
 function announce(text) {
-  status.textContent = text;
+  statusEl.textContent = text;
 }
 
 /** Convert a click's screen pixels into chart units, using the camera. */
-function toWorldCoords(screen) {
+function toWorldCoords(screenPoint) {
   const { w, h } = renderer.size();
   const camX = Math.max(w / 2, Math.min(4200 - w / 2, world.ship.x)) - w / 2;
   const camY = Math.max(h / 2, Math.min(3000 - h / 2, world.ship.y)) - h / 2;
-  return { x: screen.x + camX, y: screen.y + camY };
+  return { x: screenPoint.x + camX, y: screenPoint.y + camY };
 }
 
-/** Sounds and announcements for the events the world raised. */
+/** Sounds and announcements for the events the world raised this frame. */
 function handleEvents() {
   for (const event of world.events.splice(0)) {
     if (event.type === 'discovery') audio.discovery();
@@ -93,7 +93,7 @@ window.addEventListener('keydown', (e) => heldKeys.add(e.code));
 window.addEventListener('keyup', (e) => heldKeys.delete(e.code));
 
 let last = performance.now();
-let acc = 0;
+let accumulator = 0;
 
 function frame(nowMs) {
   const t = nowMs / 1000;
@@ -125,10 +125,10 @@ function frame(nowMs) {
     announce('A new expedition begins.');
   }
 
-  const nav = input.takeNavTarget();
-  if (nav) {
+  const navClick = input.takeNavTarget();
+  if (navClick) {
     audio.unlock();
-    if (world.screen === SCREEN_PLAY) world.nav = toWorldCoords(nav);
+    if (world.screen === SCREEN_PLAY) world.nav = toWorldCoords(navClick);
     else if (world.screen === SCREEN_TITLE) {
       world.screen = SCREEN_PLAY;
       announce('Expedition under way. Scan the Reach — and mind the fuel.');
@@ -138,18 +138,18 @@ function frame(nowMs) {
   if (world.screen === SCREEN_PLAY) {
     const thrust = input.thrust();
     const scanPressed = input.consume(ACTION_SCAN);
-    const brake = heldKeys.has('Space');
-    acc += elapsed;
+    const braking = heldKeys.has('Space');
+    accumulator += elapsed;
     let steps = 0;
-    while (acc >= STEP && steps < 5) {
-      worldStep(world, thrust, steps === 0 && scanPressed, brake, t, STEP);
-      acc -= STEP;
+    while (accumulator >= STEP && steps < 5) {
+      worldStep(world, thrust, steps === 0 && scanPressed, braking, t, STEP);
+      accumulator -= STEP;
       steps++;
     }
-    if (steps === 5) acc = 0;
+    if (steps === 5) accumulator = 0;
   } else {
     input.consume(ACTION_SCAN);
-    acc = 0;
+    accumulator = 0;
   }
 
   handleEvents();

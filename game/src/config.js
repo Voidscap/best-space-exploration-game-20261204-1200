@@ -1,8 +1,9 @@
-// STARWARD — The Kestrel Survey: every tunable number and every place in the
-// Vela Reach lives here, so balance and content change in one file. The world
-// is a 4200 x 3000 unit chart; the ship starts docked at Meridian Station and
-// the expedition ends when the clock runs out, the hull fails, or the pilot
-// calls it home. Nothing here names any existing game, place or character.
+// STARWARD — The Kestrel Survey: all the tunable numbers and all the places
+// of the Vela Reach live in this one file, so balance and content can change
+// without touching the engine. The chart is 4200 x 3000 units; the ship
+// starts docked at Meridian Station, and the expedition ends when the clock
+// runs out, the hull fails, or the pilot calls it home. Nothing here names
+// any existing game, place or character.
 
 /** Canvas-independent world size, in chart units. */
 export const WORLD_W = 4200;
@@ -49,7 +50,7 @@ export const SCORE_PER_UNIT_FLOWN = 0.02;
 /** A body is one place worth reaching: a planet, a moon, a station, a wreck,
  *  a beacon, a nebula or the black hole at the chart's far edge. `kind`
  *  decides how it is drawn and what docking or scanning it allows; `hidden`
- *  bodies are not on the chart until a discovery reveals them. */
+ *  bodies stay off the chart until a discovery reveals them. */
 export const BODIES = [
   {
     id: 'meridian', name: 'Meridian Station', kind: 'station',
@@ -82,7 +83,7 @@ export const BODIES = [
   {
     id: 'halcyon', name: 'Halcyon', kind: 'moon',
     x: 2480, y: 1000, r: 40, color: '#bfe3ea',
-    blurb: 'Vela Prime\u2019s ice moon. Geysers vent into the dark.',
+    blurb: 'Vela Prime’s ice moon. Geysers vent into the dark.',
     scan: 'Halcyon: cryovolcanoes venting water ice. Beneath the crust, a liquid sea — and warmth.',
     data: 200,
   },
@@ -113,7 +114,7 @@ export const BODIES = [
     id: 'beacon', name: 'The Old Beacon', kind: 'beacon',
     x: 3450, y: 1450, r: 30, color: '#ffd76a',
     blurb: 'A signal older than any colony. It is still transmitting.',
-    scan: 'The Old Beacon: pre-colony engineering, still broadcasting coordinates. It points past the chart\u2019s edge.',
+    scan: 'The Old Beacon: pre-colony engineering, still broadcasting coordinates. It points past the chart’s edge.',
     data: 320,
     hidden: true,
     grants: { reveals: 'terminus' },

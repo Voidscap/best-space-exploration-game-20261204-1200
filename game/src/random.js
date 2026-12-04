@@ -1,19 +1,19 @@
-// A small seeded random source, so a ?seed=N run of the game lays the same
-// stars, rocks and drift in the same places every time. Screenshots and
-// playtests can be reproduced exactly; ordinary play seeds from Math.random.
+// A tiny seeded random source: a ?seed=N run of the game puts the same
+// stars, rocks and drift in the same places every time, so screenshots and
+// playtests reproduce exactly. Ordinary play seeds itself from Math.random.
 
 /**
- * A mulberry32 generator: fast, small, and good enough for starfields.
- * @param {number} seed any integer; the same seed gives the same stream.
+ * A mulberry32 generator — fast, small, and plenty for a starfield.
+ * @param {number} seed any integer; the same seed yields the same stream.
  */
 export function createRandom(seed) {
-  let a = seed >>> 0;
+  let state = seed >>> 0;
   return {
     /** The next value in [0, 1). */
     next() {
-      a |= 0;
-      a = (a + 0x6d2b79f5) | 0;
-      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      state |= 0;
+      state = (state + 0x6d2b79f5) | 0;
+      let t = Math.imul(state ^ (state >>> 15), 1 | state);
       t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     },
@@ -25,7 +25,7 @@ export function createRandom(seed) {
     range(min, max) {
       return min + this.next() * (max - min);
     },
-    /** One element of `items`, uniformly. */
+    /** One element of `items`, chosen uniformly. */
     pick(items) {
       return items[Math.floor(this.next() * items.length)];
     },

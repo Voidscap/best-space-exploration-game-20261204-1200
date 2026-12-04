@@ -1,8 +1,9 @@
 // Screenshot staging: ?shot=start|play|discovery|end (with &seed=N) paints
-// one scene instead of running the loop, twice, and sets window.__shotReady
-// when the paint is done, so a headless browser can capture it. Every scene
-// is the game's own code and state — the title screen, a mid-expedition
-// flight with a filled log, a discovery banner, and the expedition summary.
+// a single scene instead of running the loop, paints it twice, and sets
+// window.__shotReady once the paint is done, so a headless browser can
+// capture it. Every scene is built from the game's own code and state —
+// the title screen, a mid-expedition flight with a filled log, a discovery
+// banner, and the expedition summary.
 
 import { SCREEN_OVER, SCREEN_PLAY, SCREEN_TITLE, worldAddLog } from './world.js';
 
@@ -76,7 +77,7 @@ export function stageShot(world, shot) {
       text: 'The Veil: ionised gas, strange harmonics. Inside the cloud the instruments sing — a signal, repeating.',
       at: world.time,
     };
-    // One second old, so the banner is fully faded in when painted.
+    // Aged one second, so the banner has fully faded in when painted.
     world.bannerAt = world.time - 1;
     return;
   }
@@ -99,8 +100,8 @@ function markScanned(world, id) {
   if (body) {
     body.scanned = true;
     if (body.grants && body.grants.reveals) {
-      const hidden = world.bodies.find((b2) => b2.id === body.grants.reveals);
-      if (hidden) hidden.revealed = true;
+      const revealed = world.bodies.find((other) => other.id === body.grants.reveals);
+      if (revealed) revealed.revealed = true;
     }
   }
 }

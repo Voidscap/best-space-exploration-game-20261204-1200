@@ -1,9 +1,10 @@
-// The world: the ship, the bodies, the ore, the clock and the expedition log.
-// Physics is thrust plus drag, so the ship drifts and every burn costs fuel.
-// A scan takes time and fuel and pays data; a discovery can reveal a hidden
-// body or grant fuel, which changes the route that makes sense next. Docking
-// at Meridian sells data and refuels. Ore rocks pay credits. The expedition
-// ends when the clock runs out, the hull fails, or the pilot calls it home.
+// The world: the ship, the bodies, the ore, the clock and the expedition
+// log. Physics is thrust plus drag, so the ship drifts and every burn costs
+// fuel. A scan takes time and fuel and pays data; a discovery can reveal a
+// hidden body or grant fuel, which changes which route makes sense next.
+// Docking at Meridian sells data and refuels. Ore rocks pay credits. The
+// expedition ends when the clock runs out, the hull fails, or the pilot
+// calls it home.
 
 import {
   BODIES, BRAKE, BUMP_DAMAGE, BUMP_SPEED, DATA_PRICE, DOCK_RANGE,
@@ -91,14 +92,14 @@ export function worldAddLog(world, text) {
 
 /** The nearest body to the ship, with its distance, or null when far away. */
 export function nearestBody(world, maxDist) {
-  let best = null;
-  let bestD = maxDist;
+  let nearest = null;
+  let nearestGap = maxDist;
   for (const b of world.bodies) {
     if (!b.revealed) continue;
-    const d = Math.hypot(b.x - world.ship.x, b.y - world.ship.y) - b.r;
-    if (d < bestD) { bestD = d; best = b; }
+    const gap = Math.hypot(b.x - world.ship.x, b.y - world.ship.y) - b.r;
+    if (gap < nearestGap) { nearestGap = gap; nearest = b; }
   }
-  return best === null ? null : { body: best, gap: bestD };
+  return nearest === null ? null : { body: nearest, gap: nearestGap };
 }
 
 /** What the E key would do right now, for the HUD hint. */
@@ -142,19 +143,19 @@ export function worldStep(world, thrust, scanPressed, brakeHeld, now, dt = 1 / 6
     ship.vx *= Math.pow(BRAKE, -dt * 4);
     ship.vy *= Math.pow(BRAKE, -dt * 4);
   }
-  const drag = Math.exp(-DRAG * dt);
-  ship.vx *= drag;
-  ship.vy *= drag;
+  const dragFactor = Math.exp(-DRAG * dt);
+  ship.vx *= dragFactor;
+  ship.vy *= dragFactor;
   const speed = Math.hypot(ship.vx, ship.vy);
   if (speed > MAX_SPEED) {
     ship.vx = (ship.vx / speed) * MAX_SPEED;
     ship.vy = (ship.vy / speed) * MAX_SPEED;
   }
-  const nx = ship.x + ship.vx * dt;
-  const ny = ship.y + ship.vy * dt;
-  world.distance += Math.hypot(nx - ship.x, ny - ship.y);
-  ship.x = Math.max(30, Math.min(WORLD_W - 30, nx));
-  ship.y = Math.max(30, Math.min(WORLD_H - 30, ny));
+  const nextX = ship.x + ship.vx * dt;
+  const nextY = ship.y + ship.vy * dt;
+  world.distance += Math.hypot(nextX - ship.x, nextY - ship.y);
+  ship.x = Math.max(30, Math.min(WORLD_W - 30, nextX));
+  ship.y = Math.max(30, Math.min(WORLD_H - 30, nextY));
   if (ship.x === 30 || ship.x === WORLD_W - 30) ship.vx *= -0.4;
   if (ship.y === 30 || ship.y === WORLD_H - 30) ship.vy *= -0.4;
   world.burning = burning;
@@ -215,16 +216,16 @@ export function worldStep(world, thrust, scanPressed, brakeHeld, now, dt = 1 / 6
 
   // Scanning: hold near a body and press E; it takes time and fuel.
   if (world.scan) {
-    const s = world.scan;
-    const d = Math.hypot(s.body.x - ship.x, s.body.y - ship.y) - s.body.r;
+    const active = world.scan;
+    const d = Math.hypot(active.body.x - ship.x, active.body.y - ship.y) - active.body.r;
     if (d > SCAN_RANGE + 60 || world.fuel <= 0) {
-      worldAddLog(world, `Scan of ${s.body.name} interrupted.`);
+      worldAddLog(world, `Scan of ${active.body.name} interrupted.`);
       world.scan = null;
     } else {
-      s.progress += dt / SCAN_SECONDS;
+      active.progress += dt / SCAN_SECONDS;
       world.fuel = Math.max(0, world.fuel - (FUEL_SCAN_COST / SCAN_SECONDS) * dt);
-      if (s.progress >= 1) {
-        finishScan(world, s.body, now);
+      if (active.progress >= 1) {
+        finishScan(world, active.body, now);
         world.scan = null;
       }
     }
@@ -304,7 +305,7 @@ export function endExpedition(world, reason) {
   if (world.screen === SCREEN_OVER) return;
   world.screen = SCREEN_OVER;
   world.reason = reason;
-  // The score is data found plus credits kept plus the ground covered.
+  // The score is the data found, plus credits kept, plus the ground covered.
   const foundData = world.bodies
     .filter((b) => b.scanned)
     .reduce((sum, b) => sum + b.data, 0);

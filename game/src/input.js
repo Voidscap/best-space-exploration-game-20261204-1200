@@ -1,7 +1,7 @@
-// Keyboard and mouse, read fresh every frame. Thrust keys are held; the
-// action keys (scan, brake, pause, mute) fire once per press. A mouse click
-// sets a navigation target on the chart: the ship does not steer itself, the
-// line is a pilot's aid, and the target marker is drawn by the renderer.
+// Keyboard and mouse, sampled fresh every frame. Thrust keys are held down;
+// the action keys (scan, brake, pause, mute) fire once per press. Clicking
+// the chart sets a navigation target: the ship does not steer itself — the
+// line is a pilot's aid, and the renderer draws the target marker.
 
 export const ACTION_SCAN = 'scan';
 export const ACTION_BRAKE = 'brake';
@@ -27,7 +27,7 @@ export function createInput(canvas) {
   /** The last chart point the pilot clicked, in world units, or null. */
   let navTarget = null;
 
-  const onKeyDown = (event) => {
+  const handleKeyDown = (event) => {
     if (event.repeat) return;
     held.add(event.code);
     if (event.code === 'KeyE' || event.code === 'Enter') pressed.add(ACTION_SCAN);
@@ -39,20 +39,20 @@ export function createInput(canvas) {
       event.preventDefault();
     }
   };
-  const onKeyUp = (event) => held.delete(event.code);
-  const onBlur = () => held.clear();
+  const handleKeyUp = (event) => held.delete(event.code);
+  const handleBlur = () => held.clear();
 
-  // A click is a chart position, not a screen pixel: main.js converts it
-  // with the camera before storing it here.
-  const onClick = (event) => {
+  // A click arrives as a chart position, not a screen pixel: main.js
+  // converts it with the camera before it is stored here.
+  const handleClick = (event) => {
     const rect = canvas.getBoundingClientRect();
     navTarget = { x: event.clientX - rect.left, y: event.clientY - rect.top, screen: true };
   };
 
-  window.addEventListener('keydown', onKeyDown);
-  window.addEventListener('keyup', onKeyUp);
-  window.addEventListener('blur', onBlur);
-  canvas.addEventListener('click', onClick);
+  window.addEventListener('keydown', handleKeyDown);
+  window.addEventListener('keyup', handleKeyUp);
+  window.addEventListener('blur', handleBlur);
+  canvas.addEventListener('click', handleClick);
 
   return {
     /** The four thrust directions currently held, as booleans. */
@@ -74,11 +74,11 @@ export function createInput(canvas) {
     },
     /** The navigation target in screen pixels (converted by main.js), or null. */
     takeNavTarget() {
-      const t = navTarget;
+      const target = navTarget;
       navTarget = null;
-      return t;
+      return target;
     },
-    /** Forget every held key, used when the game changes screen. */
+    /** Forget every held key; used when the game changes screen. */
     reset() {
       held.clear();
       pressed.clear();

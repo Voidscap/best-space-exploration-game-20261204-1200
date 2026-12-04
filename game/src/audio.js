@@ -1,17 +1,17 @@
-// Sound, synthesised live with WebAudio: no audio files, no network. A soft
-// thrust hum while burning, a ping while scanning, a two-note chime on a
-// discovery, a low thud on a bump and a clunk on docking. The context is
-// created on the first user gesture, so browsers never block it.
+// Sound, synthesised live with WebAudio — no audio files, no network.
+// A soft thrust hum while burning, a ping while scanning, a two-note chime
+// on a discovery, a low thud on a bump and a clunk on docking. The context
+// is created on the first user gesture, so browsers never block it.
 
 /**
- * @param {() => boolean} isMuted reads the world's mute flag each call.
+ * @param {() => boolean} isMuted reads the world's mute flag on each call.
  */
 export function createAudio(isMuted) {
   let ctx = null;
-  let hum = null;
+  let humOsc = null;
   let humGain = null;
 
-  function ensure() {
+  function ensureContext() {
     if (ctx) return ctx;
     try {
       const AC = window.AudioContext || window.webkitAudioContext;
@@ -25,13 +25,13 @@ export function createAudio(isMuted) {
 
   /** Unlock audio on a gesture; call from a key or click handler. */
   function unlock() {
-    const c = ensure();
+    const c = ensureContext();
     if (c && c.state === 'suspended') c.resume().catch(() => {});
   }
 
   function tone(freq, dur, type, vol, when = 0, slideTo = null) {
     if (isMuted()) return;
-    const c = ensure();
+    const c = ensureContext();
     if (!c) return;
     const t0 = c.currentTime + when;
     const osc = c.createOscillator();
@@ -74,29 +74,29 @@ export function createAudio(isMuted) {
     /** A soft engine hum while the thruster burns; call every frame. */
     setThrust(on) {
       if (isMuted()) on = false;
-      const c = ensure();
+      const c = ensureContext();
       if (!c) return;
-      if (on && !hum) {
-        hum = c.createOscillator();
+      if (on && !humOsc) {
+        humOsc = c.createOscillator();
         humGain = c.createGain();
-        hum.type = 'sawtooth';
-        hum.frequency.setValueAtTime(52, c.currentTime);
+        humOsc.type = 'sawtooth';
+        humOsc.frequency.setValueAtTime(52, c.currentTime);
         humGain.gain.setValueAtTime(0, c.currentTime);
         humGain.gain.linearRampToValueAtTime(0.045, c.currentTime + 0.1);
         const filter = c.createBiquadFilter();
         filter.type = 'lowpass';
         filter.frequency.setValueAtTime(320, c.currentTime);
-        hum.connect(filter);
+        humOsc.connect(filter);
         filter.connect(humGain);
         humGain.connect(c.destination);
-        hum.start();
-      } else if (!on && hum) {
-        const h = hum;
-        const g = humGain;
-        hum = null;
+        humOsc.start();
+      } else if (!on && humOsc) {
+        const osc = humOsc;
+        const gain = humGain;
+        humOsc = null;
         humGain = null;
-        g.gain.linearRampToValueAtTime(0, c.currentTime + 0.12);
-        h.stop(c.currentTime + 0.15);
+        gain.gain.linearRampToValueAtTime(0, c.currentTime + 0.12);
+        osc.stop(c.currentTime + 0.15);
       }
     },
   };

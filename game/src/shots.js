@@ -1,109 +1,113 @@
-// Screenshot staging: ?shot=start|play|discovery|end (with &seed=N) paints
-// a single scene instead of running the loop, paints it twice, and sets
-// window.__shotReady once the paint is done, so a headless browser can
-// capture it. Every scene is built from the game's own code and state —
-// the title screen, a mid-expedition flight with a filled log, a discovery
-// banner, and the expedition summary.
+// Screenshot support for STARWARD.
+//
+// Loading the game with ?shot=<state>&seed=<n> freezes it in a composed
+// state for a headless screenshot: no timers run down and no input is
+// needed, because each shot drives the real game logic by hand.
+//
+//   ?shot=start      the briefing screen over a fresh reach
+//   ?shot=play       mid-survey: under way toward the first signal
+//   ?shot=discovery  the moment after the first scan completes
+//   ?shot=end        the sealed dossier after a simulated full run
+//
+// Without a shot parameter this module does nothing at all.
 
-import { SCREEN_OVER, SCREEN_PLAY, SCREEN_TITLE, worldAddLog } from './world.js';
+const params = new URLSearchParams(window.location.search);
+const shot = params.get('shot');
+const seedParam = Number(params.get('seed'));
 
-/**
- * Stage one scene on `world` and return the screen it should be drawn in.
- * @param {object} world the world's state, created fresh by main.js.
- * @param {string} shot start | play | discovery | end.
- */
-export function stageShot(world, shot) {
+function game() {
+  return window.__STARWARD__;
+}
+
+function waitForGame(done) {
+  if (game()) done(game());
+  else requestAnimationFrame(() => waitForGame(done));
+}
+
+// Aim the scripted helm at a body: the thrust direction from ship to target.
+function toward(g, body) {
+  const dx = body.x - g.ship.x;
+  const dy = body.y - g.ship.y;
+  const len = Math.hypot(dx, dy) || 1;
+  return { x: dx / len, y: dy / len };
+}
+
+// Park the ship just inside a body's scan ring, nose toward it.
+function parkBeside(g, body) {
+  g.ship.x = body.x - (body.radius + 52);
+  g.ship.y = body.y + 18;
+  g.ship.vx = 0;
+  g.ship.vy = 0;
+  g.ship.angle = Math.atan2(body.y - g.ship.y, body.x - g.ship.x);
+}
+
+function applyShot(g) {
+  const seed = Number.isInteger(seedParam) && seedParam > 0 ? seedParam : g.seed;
+
   if (shot === 'start') {
-    world.screen = SCREEN_TITLE;
-    world.best = 1480;
+    g.reset(seed);
+    g.state = 'start';
     return;
   }
+
+  g.startRun(seed);
+  const bodies = g.world.bodies;
+
   if (shot === 'play') {
-    world.screen = SCREEN_PLAY;
-    world.ship.x = 1900;
-    world.ship.y = 1850;
-    world.ship.vx = 150;
-    world.ship.vy = -60;
-    world.ship.angle = Math.atan2(-60, 150);
-    world.burning = true;
-    world.fuel = 62;
-    world.hull = 88;
-    world.credits = 142;
-    world.data = 340;
-    world.discoveries = 3;
-    world.clock = 60 * 6 + 24;
-    world.time = 60 * 3 + 36;
-    world.distance = 18400;
-    world.nav = { x: 1500, y: 2050 };
-    markScanned(world, 'cinder');
-    markScanned(world, 'thalassa');
-    markScanned(world, 'argo');
-    world.log = [];
-    worldAddLog(world, 'Expedition launched. Meridian Station behind you — the Reach ahead.');
-    worldAddLog(world, 'Cinder: basalt plains split by rivers of cooling lava. Old volcanoes, no life, rich in metals.');
-    worldAddLog(world, 'Thalassa: a world-wide ocean. Sonar echoes suggest reefs — and something large, moving slowly.');
-    worldAddLog(world, 'Wreck of the Argo: hull intact, crew gone. Her tanks still hold fuel — and her log names a far world.');
-    worldAddLog(world, 'New chart entry: Terminus — The far world. Xenocrystal fields glitter under twin suns.');
-    worldAddLog(world, 'Scooped 3 ore from the belt (+18 credits).');
+    // Under way toward the nearest signal, tanks partly spent: fly a few
+    // scripted seconds, then compose the frame with the Kestrel in open
+    // space, nose on the signal, so the shot reads at a glance.
+    const first = bodies[0];
+    g.simulate(3.0, toward(g, first));
+    g.ship.x = first.x - 300;
+    g.ship.y = first.y - 150;
+    g.ship.vx = 120;
+    g.ship.vy = 60;
+    g.ship.angle = Math.atan2(first.y - g.ship.y, first.x - g.ship.x);
+    g.thrusting = true;
+    g.showMessage('Signal ahead — closing to scan range.');
     return;
   }
+
   if (shot === 'discovery') {
-    world.screen = SCREEN_PLAY;
-    world.ship.x = 3180;
-    world.ship.y = 900;
-    world.ship.vx = 60;
-    world.ship.vy = 20;
-    world.ship.angle = Math.atan2(20, 60);
-    world.fuel = 47;
-    world.hull = 81;
-    world.credits = 210;
-    world.data = 760;
-    world.discoveries = 5;
-    world.clock = 60 * 4 + 12;
-    world.time = 60 * 5 + 48;
-    world.distance = 31200;
-    markScanned(world, 'cinder');
-    markScanned(world, 'thalassa');
-    markScanned(world, 'vela');
-    markScanned(world, 'halcyon');
-    markScanned(world, 'veil');
-    world.log = [];
-    worldAddLog(world, 'Vela Prime: ammonia storms wider than worlds. The upper clouds hold harvestable helium-3.');
-    worldAddLog(world, 'Halcyon: cryovolcanoes venting water ice. Beneath the crust, a liquid sea — and warmth.');
-    worldAddLog(world, 'The Veil: ionised gas, strange harmonics. Inside the cloud the instruments sing — a signal, repeating.');
-    worldAddLog(world, 'New chart entry: The Old Beacon — A signal older than any colony. It is still transmitting.');
-    world.banner = {
-      title: 'Discovered: The Veil Nebula',
-      text: 'The Veil: ionised gas, strange harmonics. Inside the cloud the instruments sing — a signal, repeating.',
-      at: world.time,
-    };
-    // Aged one second, so the banner has fully faded in when painted.
-    world.bannerAt = world.time - 1;
-    return;
-  }
-  if (shot === 'end') {
-    stageShot(world, 'play');
-    world.ship.x = 700;
-    world.ship.y = 1500;
-    world.ship.vx = 0;
-    world.ship.vy = 0;
-    world.screen = SCREEN_OVER;
-    world.score = 2840;
-    world.reason = 'The expedition window closed. The Kestrel turns for home with what it found.';
-    world.best = 2840;
-    return;
-  }
-}
-
-function markScanned(world, id) {
-  const body = world.bodies.find((b) => b.id === id);
-  if (body) {
-    body.scanned = true;
-    if (body.grants && body.grants.reveals) {
-      const revealed = world.bodies.find((other) => other.id === body.grants.reveals);
-      if (revealed) revealed.revealed = true;
+    const target = bodies.find((b) => b.kind === 'planet') || bodies[0];
+    parkBeside(g, target);
+    g.simulate(CONFIG_SCAN_SECONDS, { x: 0, y: 0 }, true);
+    if (g.state !== 'discovery') {
+      // The scripted hold should have finished the scan; if the ship
+      // drifted out of the ring, finish it directly so the shot is stable.
+      g.completeScan(target);
     }
+    return;
+  }
+
+  if (shot === 'end') {
+    // Fly a plausible partial survey: scan the first six bodies in reach
+    // order, spend some chart time, then let the window close.
+    const route = bodies.slice(0, 6);
+    for (const body of route) {
+      parkBeside(g, body);
+      g.completeScan(body);
+      g.state = 'play';
+    }
+    g.simulate(9, { x: 0.6, y: -0.4 });
+    g.fuel = Math.max(4, g.fuel - 38);
+    g.hull = Math.max(9, g.hull - 27);
+    g.timeLeft = 0;
+    g.endRun('The chart window closed — the Kestrel turns for home.');
+    return;
   }
 }
 
-export { SCREEN_OVER, SCREEN_PLAY, SCREEN_TITLE };
+// The scan charge duration, mirrored here so the discovery shot holds the
+// scan key for exactly long enough (kept in step with config.js).
+const CONFIG_SCAN_SECONDS = 2.1;
+
+if (shot) {
+  waitForGame((g) => {
+    applyShot(g);
+    // Mark readiness for the screenshot driver.
+    document.title = `STARWARD [shot:${shot}]`;
+    window.__SHOT_READY__ = shot;
+  });
+}

@@ -1,87 +1,108 @@
-// Keyboard and mouse, sampled fresh every frame. Thrust keys are held down;
-// the action keys (scan, brake, pause, mute) fire once per press. Clicking
-// the chart sets a navigation target: the ship does not steer itself — the
-// line is a pilot's aid, and the renderer draws the target marker.
+// Input for STARWARD: keyboard, mouse and touch behind one small interface.
+//
+// The game reads three things from here each frame: a thrust vector (from
+// the held keys, or from holding a pointer down — the ship flies toward the
+// pointer), whether the scan key is being held, and one-shot action flags
+// (confirm / scan pressed) that the state machine consumes.
 
-export const ACTION_SCAN = 'scan';
-export const ACTION_BRAKE = 'brake';
-export const ACTION_PAUSE = 'pause';
-export const ACTION_MUTE = 'mute';
-export const ACTION_CONFIRM = 'confirm';
-
-/** Key codes that count as thrust in each direction. */
-const THRUST_KEYS = {
-  up: ['KeyW', 'ArrowUp'],
-  down: ['KeyS', 'ArrowDown'],
-  left: ['KeyA', 'ArrowLeft'],
-  right: ['KeyD', 'ArrowRight'],
+const KEYMAP = {
+  ArrowUp: 'up', KeyW: 'up',
+  ArrowDown: 'down', KeyS: 'down',
+  ArrowLeft: 'left', KeyA: 'left',
+  ArrowRight: 'right', KeyD: 'right',
 };
 
-/**
- * @param {HTMLCanvasElement} canvas the game canvas, for mouse coordinates.
- */
-export function createInput(canvas) {
-  const held = new Set();
-  /** Actions pressed since the last frame read, each at most once. */
-  const pressed = new Set();
-  /** The last chart point the pilot clicked, in world units, or null. */
-  let navTarget = null;
+export class Input {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.held = { up: false, down: false, left: false, right: false };
+    this.scanHeld = false;
+    this.pointerDown = false;
+    this.pointerX = 0;
+    this.pointerY = 0;
+    // One-shot flags: set by events, cleared by whoever consumes them.
+    this.pressed = { scan: false, confirm: false, any: false };
+    this.onFirstGesture = null;
+    this.bind();
+  }
 
-  const handleKeyDown = (event) => {
-    if (event.repeat) return;
-    held.add(event.code);
-    if (event.code === 'KeyE' || event.code === 'Enter') pressed.add(ACTION_SCAN);
-    if (event.code === 'Space') { pressed.add(ACTION_BRAKE); event.preventDefault(); }
-    if (event.code === 'KeyP' || event.code === 'Escape') pressed.add(ACTION_PAUSE);
-    if (event.code === 'KeyM') pressed.add(ACTION_MUTE);
-    if (event.code === 'Enter' || event.code === 'Space') pressed.add(ACTION_CONFIRM);
-    if (THRUST_KEYS.up.includes(event.code) || THRUST_KEYS.down.includes(event.code)) {
-      event.preventDefault();
-    }
-  };
-  const handleKeyUp = (event) => held.delete(event.code);
-  const handleBlur = () => held.clear();
-
-  // A click arrives as a chart position, not a screen pixel: main.js
-  // converts it with the camera before it is stored here.
-  const handleClick = (event) => {
-    const rect = canvas.getBoundingClientRect();
-    navTarget = { x: event.clientX - rect.left, y: event.clientY - rect.top, screen: true };
-  };
-
-  window.addEventListener('keydown', handleKeyDown);
-  window.addEventListener('keyup', handleKeyUp);
-  window.addEventListener('blur', handleBlur);
-  canvas.addEventListener('click', handleClick);
-
-  return {
-    /** The four thrust directions currently held, as booleans. */
-    thrust() {
-      return {
-        up: THRUST_KEYS.up.some((k) => held.has(k)),
-        down: THRUST_KEYS.down.some((k) => held.has(k)),
-        left: THRUST_KEYS.left.some((k) => held.has(k)),
-        right: THRUST_KEYS.right.some((k) => held.has(k)),
-      };
-    },
-    /** True once for each press of `action` since the last call. */
-    consume(action) {
-      if (pressed.has(action)) {
-        pressed.delete(action);
-        return true;
+  bind() {
+    window.addEventListener('keydown', (event) => {
+      this.gesture();
+      if (event.code === 'Space' || event.code === 'KeyE') {
+        if (!this.scanHeld) this.pressed.scan = true;
+        this.scanHeld = true;
+        event.preventDefault();
       }
-      return false;
-    },
-    /** The navigation target in screen pixels (converted by main.js), or null. */
-    takeNavTarget() {
-      const target = navTarget;
-      navTarget = null;
-      return target;
-    },
-    /** Forget every held key; used when the game changes screen. */
-    reset() {
-      held.clear();
-      pressed.clear();
-    },
-  };
+      if (event.code === 'Enter') this.pressed.confirm = true;
+      const dir = KEYMAP[event.code];
+      if (dir) {
+        this.held[dir] = true;
+        event.preventDefault();
+      }
+      this.pressed.any = true;
+    });
+    window.addEventListener('keyup', (event) => {
+      if (event.code === 'Space' || event.code === 'KeyE') this.scanHeld = false;
+      const dir = KEYMAP[event.code];
+      if (dir) this.held[dir] = false;
+    });
+    window.addEventListener('blur', () => {
+      this.held = { up: false, down: false, left: false, right: false };
+      this.scanHeld = false;
+      this.pointerDown = false;
+    });
+
+    const setPointer = (event) => {
+      const rect = this.canvas.getBoundingClientRect();
+      this.pointerX = event.clientX - rect.left;
+      this.pointerY = event.clientY - rect.top;
+    };
+    this.canvas.addEventListener('pointerdown', (event) => {
+      this.gesture();
+      this.pointerDown = true;
+      this.pressed.any = true;
+      this.pressed.confirm = true;
+      setPointer(event);
+      this.canvas.setPointerCapture?.(event.pointerId);
+    });
+    this.canvas.addEventListener('pointermove', (event) => {
+      if (this.pointerDown) setPointer(event);
+    });
+    const release = () => { this.pointerDown = false; };
+    this.canvas.addEventListener('pointerup', release);
+    this.canvas.addEventListener('pointercancel', release);
+    // A dedicated on-screen scan button zone is handled by the game loop
+    // through `touchScan` below; touch thrust comes through pointer events.
+  }
+
+  gesture() {
+    if (this.onFirstGesture) {
+      const fn = this.onFirstGesture;
+      this.onFirstGesture = null;
+      fn();
+    }
+  }
+
+  // Keyboard thrust as a unit-ish vector (not normalised on diagonals by
+  // design — the ship's speed cap in the physics step handles the rest).
+  keyVector() {
+    return {
+      x: (this.held.right ? 1 : 0) - (this.held.left ? 1 : 0),
+      y: (this.held.down ? 1 : 0) - (this.held.up ? 1 : 0),
+    };
+  }
+
+  // Consume a one-shot flag: true exactly once per press.
+  take(name) {
+    const value = this.pressed[name];
+    this.pressed[name] = false;
+    return value;
+  }
+
+  clearPressed() {
+    this.pressed.scan = false;
+    this.pressed.confirm = false;
+    this.pressed.any = false;
+  }
 }
